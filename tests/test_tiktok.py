@@ -67,7 +67,7 @@ def test_chunked_upload_ranges(monkeypatch, tmp_path):
         Response(200, json.dumps({"error": {"code": "ok"}, "data": {
             "publish_id": "pub-2", "upload_url": "https://open-upload.tiktokapis.com/video/?upload_id=2",
         }}).encode()),
-        Response(206, b""), Response(206, b""), Response(201, b""),
+        Response(206, b""), Response(201, b""),
     ])
 
     def fake_urlopen(request, timeout):
@@ -79,14 +79,56 @@ def test_chunked_upload_ranges(monkeypatch, tmp_path):
 
     assert result["publish_id"] == "pub-2"
     uploads = calls[2:]
-    assert [call.data for call in uploads] == [b"0123", b"4567", b"89"]
+    assert [call.data for call in uploads] == [b"0123", b"456789"]
     assert [call.get_header("Content-range") for call in uploads] == [
-        "bytes 0-3/10", "bytes 4-7/10", "bytes 8-9/10",
+        "bytes 0-3/10", "bytes 4-9/10",
     ]
     init_body = json.loads(calls[1].data)
-    assert init_body["source_info"]["total_chunk_count"] == 3
+    assert init_body["source_info"]["total_chunk_count"] == 2
+    assert [call.get_header("Content-length") for call in uploads] == ["4", "6"]
 
 
 def test_status_rejects_missing_token():
     with pytest.raises(tiktok.TikTokError, match="TIKTOK_ACCESS_TOKEN"):
         tiktok.publish_status("", "pub-1")
+
+
+@pytest.mark.parametrize("url", [
+    "https://eviltiktokapis.com/upload",
+    "http://upload.tiktokapis.com/upload",
+    "https://user@upload.tiktokapis.com/upload",
+])
+def test_upload_rejects_invalid_host_before_sending_video(monkeypatch, tmp_path, url):
+    video = tmp_path / "clip.mp4"
+    video.write_bytes(b"video")
+    responses = iter([
+        {"privacy_level_options": ["SELF_ONLY"]},
+        {"publish_id": "pub-1", "upload_url": url},
+    ])
+    monkeypatch.setattr(tiktok, "_post", lambda *args: next(responses))
+    monkeypatch.setattr(tiktok, "_request", lambda *args: pytest.fail("Video must not be sent"))
+    with pytest.raises(tiktok.TikTokError, match="invalid publish_id or upload URL"):
+        tiktok.upload_video("secret", video, "Test")
+
+
+def test_upload_respects_creator_interaction_restrictions(monkeypatch, tmp_path):
+    video = tmp_path / "clip.mp4"
+    video.write_bytes(b"video")
+    bodies = []
+
+    def fake_post(token, endpoint, body):
+        bodies.append(body)
+        if "creator_info" in endpoint:
+            return {"privacy_level_options": ["SELF_ONLY"],
+                    "comment_disabled": True, "duet_disabled": True,
+                    "stitch_disabled": True}
+        return {"publish_id": "pub-1",
+                "upload_url": "https://upload.tiktokapis.com/upload"}
+
+    monkeypatch.setattr(tiktok, "_post", fake_post)
+    monkeypatch.setattr(tiktok, "_request", lambda *args: (201, b""))
+    tiktok.upload_video("secret", video, "Test")
+    assert bodies[1]["post_info"] == {
+        "title": "Test", "privacy_level": "SELF_ONLY",
+        "disable_comment": True, "disable_duet": True, "disable_stitch": True,
+    }

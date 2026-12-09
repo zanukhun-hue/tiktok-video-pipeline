@@ -86,14 +86,17 @@ def upload_video(token: str, video_path: str | Path, title: str,
 
     size = path.stat().st_size
     chunk_size = min(CHUNK_SIZE, size)
-    chunk_count = (size + chunk_size - 1) // chunk_size
+    # TikTok requires floor division: trailing bytes join the last chunk.
+    chunk_count = size // chunk_size
+    if chunk_count > 1000:
+        raise TikTokError("Video exceeds the supported number of upload chunks")
     data = _post(token, "/post/publish/video/init/", {
         "post_info": {
             "title": title,
             "privacy_level": privacy,
-            "disable_comment": False,
-            "disable_duet": False,
-            "disable_stitch": False,
+            "disable_comment": bool(creator.get("comment_disabled")),
+            "disable_duet": bool(creator.get("duet_disabled")),
+            "disable_stitch": bool(creator.get("stitch_disabled")),
         },
         "source_info": {
             "source": "FILE_UPLOAD",
@@ -105,7 +108,10 @@ def upload_video(token: str, video_path: str | Path, title: str,
     publish_id = data.get("publish_id")
     upload_url = data.get("upload_url")
     parsed = urlparse(upload_url or "")
-    if not publish_id or parsed.scheme != "https" or not (parsed.hostname or "").endswith("tiktokapis.com"):
+    host = parsed.hostname or ""
+    if (not publish_id or parsed.scheme != "https"
+            or not (host == "tiktokapis.com" or host.endswith(".tiktokapis.com"))
+            or parsed.username is not None or parsed.password is not None):
         raise TikTokError("TikTok returned an invalid publish_id or upload URL")
 
     content_type = {
@@ -115,13 +121,17 @@ def upload_video(token: str, video_path: str | Path, title: str,
     with path.open("rb") as video:
         for index in range(chunk_count):
             start = index * chunk_size
-            chunk = video.read(chunk_size)
+            read_size = size - start if index == chunk_count - 1 else chunk_size
+            chunk = video.read(read_size)
+            if len(chunk) != read_size:
+                raise TikTokError("Video changed or became unreadable during upload")
             end = start + len(chunk) - 1
             request = urllib.request.Request(
                 upload_url,
                 data=chunk,
                 headers={
                     "Content-Type": content_type,
+                    "Content-Length": str(len(chunk)),
                     "Content-Range": f"bytes {start}-{end}/{size}",
                 },
                 method="PUT",
