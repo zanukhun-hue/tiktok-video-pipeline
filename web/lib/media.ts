@@ -35,9 +35,12 @@ export async function runMedia(file: File, mode:string, fps:string, crf:number, 
     await ff.writeFile(input, new Uint8Array(await file.arrayBuffer()));
     if(mode === 'inspect') {
       const code=await ff.ffprobe(['-v','error','-show_format','-show_streams','-of','json',input,'-o','probe.json']);
-      if(code!==0) throw new Error('Не удалось прочитать параметры файла.');
+      // This core can report -1 after a successful ffprobe; validate its JSON output.
+      if(code>0) throw new Error('Не удалось прочитать параметры файла.');
       const raw=await ff.readFile('probe.json','utf8'); await ff.deleteFile('probe.json');
-      return {probe:JSON.parse(raw as string) as Probe};
+      const probe = JSON.parse(raw as string) as Probe;
+      if (!probe.streams?.length) throw new Error('В файле не найдены медиапотоки.');
+      return {probe};
     }
     let args:string[];
     if(mode === 'prepare') {
@@ -54,6 +57,6 @@ export async function runMedia(file: File, mode:string, fps:string, crf:number, 
     return {file:new File([blob], `${file.name.replace(/\.[^.]+$/,'')}_${mode}.mp4`,{type:'video/mp4'})};
   } finally {
     listeners=listeners.filter(fn=>fn!==capture);
-    for(const name of [input,output]) { try { await ff.deleteFile(name); } catch {} }
+    for(const name of [input,output,'probe.json']) { try { await ff.deleteFile(name); } catch {} }
   }
 }

@@ -36,7 +36,7 @@ npm run dev
 
 ```bash
 node node_modules/typescript/bin/tsc --noEmit
-node --test tests/tiktok-api.test.mjs
+npm test
 npm run build
 ```
 
@@ -56,3 +56,7 @@ npm run build
 `@ffmpeg/core` содержит FFmpeg и сторонние кодеки с собственными лицензиями.
 Лицензии и исходники соответствующей сборки: https://github.com/ffmpegwasm/ffmpeg.wasm
 и https://github.com/FFmpeg/FFmpeg. Используемые версии закреплены в package-lock.json.
+
+Проверки: TypeScript, 7 HTTP/API тестов и интеграционный тест настоящего WASM-движка.
+Он проверяет метаданные, remux, FPS Method и экспорт 1080×1920.
+Полная проверка кнопок в опубликованном браузере не выполнена: доступ закрыт входом ChatGPT.
