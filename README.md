@@ -16,6 +16,18 @@ tiktok-pipeline upload original.mp4 --title 'Quality test' --privacy SELF_ONLY -
 Это сохраняет файл на этапе передачи, но не гарантирует сохранение качества после
 обработки на стороне TikTok. `prepare` с CRF 16 использует сжатие с потерями.
 
+## Веб-версия с кнопками
+
+[Открыть TikTok Studio](https://tiktok-video-studio-zanukhun.artfulfloat32.chatgpt.site/) — доступ владельцу через ChatGPT.
+
+Выбор и предпросмотр видео, подготовка 1080×1920, проверка метаданных, Editing News
+и FPS Method, скачивание результата и форма публикации через официальный API.
+Обработка выполняется в браузере без установки Python и FFmpeg.
+Для отправки в TikTok нужен access token со scope `video.publish`.
+Ghost-патч доступен только в Python CLI.
+
+Исходники и инструкция веб-версии находятся в [web/README.md](web/README.md).
+
 ## Возможности
 
 - `prepare`: вертикаль 1080×1920 без обрезки содержимого, H.264 High, CFR, AAC, faststart.
