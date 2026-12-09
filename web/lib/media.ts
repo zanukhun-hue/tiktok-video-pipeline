@@ -1,4 +1,5 @@
 import type { FFmpeg } from '@ffmpeg/ffmpeg';
+import { prepareArgs } from './export-settings';
 let engine: FFmpeg | null = null;
 let loading: Promise<FFmpeg> | null = null;
 let generation = 0;
@@ -44,8 +45,7 @@ export async function runMedia(file: File, mode:string, fps:string, crf:number, 
     }
     let args:string[];
     if(mode === 'prepare') {
-      const vf='scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p' + (fps==='source'?'':`,fps=${fps}`);
-      args=['-i',input,'-map','0:v:0','-map','0:a:0?','-vf',vf,'-c:v','libx264','-preset','veryfast','-crf',String(crf),'-maxrate','20M','-bufsize','40M','-profile:v','high','-level:v','4.2','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart',output];
+      args = prepareArgs(input, output, fps, crf);
     } else {
       args=[...(mode==='fps'?['-itsscale','2']:[]),'-i',input,'-map','0:v:0','-map','0:a:0?','-c','copy','-movflags',mode==='editing-news'?'-faststart':'+faststart',output];
     }

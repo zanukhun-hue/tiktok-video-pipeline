@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
+import {prepareArgs} from '../lib/export-settings.ts';
 import createFFmpegCore from '../node_modules/@ffmpeg/core/dist/esm/ffmpeg-core.js';
 
 test('shipped WASM engine probes, remuxes and exports a real video',async()=>{
@@ -25,7 +26,15 @@ test('shipped WASM engine probes, remuxes and exports a real video',async()=>{
  assert.ok(atoms.indexOf('moov')>atoms.indexOf('mdat'));
  exec(['-itsscale','2','-i','input.mp4','-map','0:v:0','-map','0:a:0?','-c','copy','-movflags','+faststart','fps.mp4']);
  const fps=probe('fps.mp4');assert.equal(fps.streams[0].nb_frames,input.streams[0].nb_frames);assert.ok(Math.abs(Number(fps.format.duration)-2*Number(input.format.duration))<0.05);
- exec(['-i','input.mp4','-map','0:v:0','-map','0:a:0?','-vf','scale=1080:1920:force_original_aspect_ratio=decrease:force_divisible_by=2:flags=lanczos,pad=1080:1920:(ow-iw)/2:(oh-ih)/2,setsar=1,format=yuv420p','-c:v','libx264','-preset','veryfast','-crf','16','-maxrate','20M','-bufsize','40M','-profile:v','high','-level:v','4.2','-c:a','aac','-b:a','192k','-ar','48000','-movflags','+faststart','prepare.mp4']);
+ exec(prepareArgs('input.mp4','prepare.mp4'));
  const prepared=probe('prepare.mp4');const video=prepared.streams.find(s=>s.codec_type==='video');
- assert.equal(video.width,1080);assert.equal(video.height,1920);assert.equal(video.codec_name,'h264');assert.equal(prepared.streams.find(s=>s.codec_type==='audio').codec_name,'aac');
+ assert.equal(video.width,360);assert.equal(video.height,640);assert.equal(video.codec_name,'h264');assert.equal(prepared.streams.find(s=>s.codec_type==='audio').codec_name,'aac');
+ for(const [width,height] of [[640,360],[480,480]]){
+  const name=`source-${width}-${height}.mp4`;
+  exec(['-f','lavfi','-i',`color=c=blue:s=${width}x${height}:r=24`,'-t','0.2','-c:v','libx264',name]);
+  exec(prepareArgs(name,'sized.mp4'));
+  const resized=probe('sized.mp4').streams.find(s=>s.codec_type==='video');
+  assert.equal(resized.width,width);assert.equal(resized.height,height);
+  core.FS.unlink('sized.mp4');core.FS.unlink(name);
+ }
 });
