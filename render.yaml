@@ -1,0 +1,14 @@
+services:
+  - type: web
+    name: tiktok-video-studio
+    runtime: node
+    plan: free
+    rootDir: web
+    buildCommand: npm ci && npm run build:node
+    startCommand: npm run start:node
+    healthCheckPath: /
+    envVars:
+      - key: NODE_VERSION
+        value: 24
+      - key: NEXT_TELEMETRY_DISABLED
+        value: 1
