@@ -18,7 +18,7 @@ tiktok-pipeline upload original.mp4 --title 'Quality test' --privacy SELF_ONLY -
 
 ## Веб-версия с кнопками
 
-[Открыть TikTok Studio](https://tiktok-video-studio-zanukhun.artfulfloat32.chatgpt.site/) — доступ по ссылке без входа.
+[Открыть TikTok Studio](https://tiktok-video-studio-v90m.onrender.com/) — доступ по ссылке без входа.
 
 Выбор и предпросмотр видео, подготовка с сохранением исходного разрешения, проверка метаданных, Editing News
 и FPS Method, скачивание результата и форма публикации через официальный API.
